@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Digital Flowers</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #050507;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (min-width: 640px) {
+    body { background: radial-gradient(120% 90% at 50% 0%, #14141c 0%, #050507 60%); }
+  }
+  .stage {
+    position: relative;
+    width: min(100vw, 560px);
+    height: 100dvh;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    background: #000;
+  }
+  @media (min-width: 640px) {
+    .stage { box-shadow: 0 0 0 1px #23232e, 0 30px 80px rgba(0,0,0,.7); }
+  }
+
+  /* ---------- TOP : animation ---------- */
+  .top {
+    position: relative;
+    flex: 1 1 50%;
+    min-height: 0;
+    background: #000;
+    cursor: pointer;
+    overflow: hidden;
+    contain: layout paint;
+  }
+  canvas#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .signature {
+    position: absolute; right: 14px; bottom: 10px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic; font-size: 13px; letter-spacing: .04em;
+    color: rgba(255,255,255,.55);
+    pointer-events: none; user-select: none;
+  }
+  .hint {
+    position: absolute; left: 14px; bottom: 11px;
+    font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: rgba(255,255,255,.42);
+    pointer-events: none; user-select: none;
+    transition: opacity 1.2s ease;
+  }
+  .hint.gone { opacity: 0; }
+  .paused-badge {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%,-50%) scale(.9);
+    width: 64px; height: 64px; border-radius: 50%;
+    background: rgba(10,10,16,.55);
+    border: 1px solid rgba(255,255,255,.22);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease;
+  }
+  .paused-badge.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  .paused-badge svg { width: 24px; height: 24px; fill: #fff; margin-left: 3px; }
+  .replay {
+    position: absolute; right: 10px; top: 10px;
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(12,12,18,.45);
+    color: rgba(255,255,255,.8);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; backdrop-filter: blur(4px);
+  }
+  .replay:active { background: rgba(40,40,55,.6); }
+  .replay svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- BOTTOM : code editor ---------- */
+  .editor {
+    flex: 1 1 50%;
+    min-height: 0;
+    display: flex; flex-direction: column;
+    background: #0d1117;
+    border-top: 1px solid #21262d;
+    color: #c9d1d9;
+    contain: layout paint;
+  }
+  .editor-head {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 12px 0;
+    background: #010409;
+    border-bottom: 1px solid #21262d;
+    user-select: none;
+  }
+  .dots { display: flex; gap: 7px; padding-bottom: 8px; }
+  .dots i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .dots i:nth-child(1){ background:#ff5f57; } .dots i:nth-child(2){ background:#febc2e; } .dots i:nth-child(3){ background:#28c840; }
+  .tab {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12.5px; color: #e6edf3;
+    background: #0d1117;
+    border: 1px solid #21262d; border-bottom: none;
+    border-radius: 7px 7px 0 0;
+    padding: 6px 12px 7px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  .tab .py { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg,#4b8bbe 50%,#ffd43b 50%); }
+  .tab .x { color: #7d8590; font-size: 11px; margin-left: 2px; }
+  .head-right { margin-left: auto; padding-bottom: 8px; font-size: 11px; color: #7d8590; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .code-viewport { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .code-viewport::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34px;
+    background: linear-gradient(to bottom, rgba(13,17,23,0), #0d1117);
+    pointer-events: none;
+  }
+  .code-scroll { will-change: transform; padding: 10px 0 4px; }
+  .line {
+    display: flex; align-items: baseline;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 12.5px; line-height: 19px;
+    white-space: pre;
+  }
+  .line .no {
+    flex: 0 0 44px; text-align: right; padding-right: 16px;
+    color: #484f58; user-select: none; font-size: 11.5px;
+  }
+  .line .src { padding-right: 24px; }
+  .tok-kw  { color: #ff7b72; }
+  .tok-str { color: #a5d6ff; }
+  .tok-com { color: #8b949e; font-style: italic; }
+  .tok-fn  { color: #d2a8ff; }
+  .tok-num { color: #79c0ff; }
+  .tok-mod { color: #ffa657; }
+  .tok-self{ color: #ffa657; font-style: italic; }
+  .statusbar {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 16px;
+    padding: 5px 14px calc(5px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: #010409; border-top: 1px solid #21262d;
+    font-size: 11px; color: #7d8590;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    user-select: none; white-space: nowrap; overflow: hidden;
+  }
+  .statusbar .branch { color: #3fb950; }
+  .statusbar .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <section class="top" id="top" aria-label="Animation: a blue butterfly made of words dissolves into a bouquet of lilies and roses, also made of words">
+    <canvas id="scene" role="img" aria-label="Word-particle animation of a morpho butterfly transforming into a flower bouquet"></canvas>
+    <div class="hint" id="hint">tap to pause</div>
+    <div class="signature">digital flowers</div>
+    <div class="paused-badge" id="pausedBadge" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>
+    </div>
+    <button class="replay" id="replay" aria-label="Replay animation" title="Replay">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg>
+    </button>
+  </section>
+
+  <section class="editor" aria-label="Python code that generates the animation, scrolling">
+    <div class="editor-head">
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="tab"><span class="py"></span>digital_flowers.py<span class="x">✕</span></div>
+      <div class="head-right">Python 3.12</div>
+    </div>
+    <div class="code-viewport">
+      <div class="code-scroll" id="codeScroll"></div>
+    </div>
+    <div class="statusbar">
+      <span class="branch">⎇ main</span>
+      <span id="lnCol">Ln 1, Col 1</span>
+      <span class="spacer"></span>
+      <span>Spaces: 4</span><span>UTF-8</span><span>Python</span>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   digital flowers — words that become a butterfly, then a bouquet
+   Performance: every word is pre-rendered once into a sprite atlas
+   (deduplicated by word + quantized color + size); a frame is then
+   just drawImage calls — no fillText, no gradients, no allocations.
+   Quality adapts to measured frame cost so mid-range phones hold
+   60fps, and DPR is capped at 1 on touch devices.
+   ============================================================ */
+var canvas = document.getElementById("scene");
+var ctx = canvas.getContext("2d", { alpha: false });
+var topEl = document.getElementById("top");
+var hintEl = document.getElementById("hint");
+var badgeEl = document.getElementById("pausedBadge");
+var IS_MOBILE = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 640;
+
+/* ---------- seeded rng so the composition is stable ---------- */
+var seed = 20270101;
+function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+function rr(a, b) { return a + rand() * (b - a); }
+function pick(arr) { return arr[Math.floor(rand() * arr.length)]; }
+function gauss() { return (rand() + rand() + rand() - 1.5) / 1.5; }
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+function hexRgb(h) {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+function mixRgb(c1, c2, t) {
+  return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+}
+function shade(c, f) { return [clamp(c[0] * f, 0, 255), clamp(c[1] * f, 0, 255), clamp(c[2] * f, 0, 255)]; }
+function vivid(c, amt) { /* push color away from grey so it pops on black */
+  var lum = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  return [clamp(lum + (c[0] - lum) * amt, 0, 255),
+          clamp(lum + (c[1] - lum) * amt, 0, 255),
+          clamp(lum + (c[2] - lum) * amt, 0, 255)];
+}
+
+/* ---------- shape construction: words tiled inside defined shapes ----------
+   Each flower is a shape with a point test + shading. Words are placed on a
+   tight staggered grid inside the shape (not scattered), and slots covered
+   by a higher-layer shape are culled, so every head keeps a crisp outline
+   and the bouquet reads at a glance. Spacing auto-tunes to the particle
+   count, which stays low (sprites make each frame cheap on a Redmi). */
+function hash2(x, y) {
+  var s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function inPoly(x, y, poly) {
+  var inside = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+/* round rose head, spiral petal shading, dark outline */
+function roseShape(cx, cy, r, layer) {
+  return {
+    layer: layer, size: 8.6, dxMul: 0.9,
+    bbox: [cx - r, cy - r, cx + r, cy + r],
+    word: function () { return "rose"; },
+    test: function (x, y) {
+      var dx = x - cx, dy = (y - cy) / 0.94;
+      var d = Math.hypot(dx, dy);
+      if (d > r) return null;
+      var u = d / r, th = Math.atan2(dy, dx);
+      var spiral = 0.5 + 0.5 * Math.sin(u * 20 - th * 3);
+      var col = mixRgb(hexRgb("#be123c"), hexRgb("#f43f5e"), clamp(u * 1.15, 0, 1));
+      col = mixRgb(col, hexRgb("#fecdd3"), spiral * 0.75 * clamp(u + 0.2, 0, 1));
+      if (spiral > 0.82 && u > 0.25) col = mixRgb(col, hexRgb("#fda4af"), 0.5);
+      if (u < 0.18) col = mixRgb(col, hexRgb("#4c0519"), 0.75);
+      if (u > 0.9) col = mixRgb(col, hexRgb("#9f1239"), 0.6);
+      return vivid(col, 1.25);
+    }
+  };
+}
+
+/* six pointed petals + amber stamens; white base to pink tip */
+function lilyShape(cx, cy, len, petalW, rot, layer, deep, size) {
+  return {
+    layer: layer, size: size || 8.6, dxMul: 1,
+    bbox: [cx - len, cy - len, cx + len, cy + len],
+    word: function (x, y) { return hash2(x * 3.1, y * 3.7) < 0.55 ? "lily" : "bloom"; },
+    test: function (x, y) {
+      var dx = x - cx, dy = y - cy;
+      var d = Math.hypot(dx, dy);
+      if (d < len * 0.17) { /* stamen cluster */
+        if (d > len * 0.105) return shade(hexRgb("#f59e0b"), 0.95 + hash2(x, y) * 0.3);
+        return shade(hexRgb("#fef3c7"), 0.9);
+      }
+      var ang = Math.atan2(dy, dx) - rot;
+      var axis = rot + Math.round(ang / (Math.PI / 3)) * (Math.PI / 3);
+      var ca = Math.cos(axis), sa = Math.sin(axis);
+      var t = dx * ca + dy * sa;
+      var lat = -dx * sa + dy * ca;
+      if (t < len * 0.05 || t > len) return null;
+      var u = t / len;
+      var hw = Math.sin(Math.PI * Math.pow(u, 0.85)) * petalW;
+      if (Math.abs(lat) > hw) return null;
+      var v = Math.abs(lat) / hw;
+      var col = mixRgb(hexRgb("#fff7ed"), hexRgb("#fbcfe8"), clamp(u * 1.4, 0, 1));
+      col = mixRgb(col, hexRgb("#ec4899"), clamp((u - 0.4) * 1.8, 0, 1));
+      if (v < 0.18) col = mixRgb(col, hexRgb("#db2777"), 0.55);       /* centre stripe */
+      if (v > 0.8) col = mixRgb(col, hexRgb("#be185d"), 0.55);        /* petal outline */
+      if (u < 0.32 && hash2(x * 9, y * 9) < 0.18) col = hexRgb("#9d174d"); /* speckles */
+      if (deep) col = shade(mixRgb(col, hexRgb("#9d174d"), 0.4), 0.92);
+      return vivid(col, 1.18);
+    }
+  };
+}
+
+/* pointed leaf with a pale vein and dark edge */
+function leafShape(bx, by, len, w, rot, layer) {
+  var ca = Math.cos(rot), sa = Math.sin(rot);
+  var tipX = bx + ca * len, tipY = by + sa * len;
+  return {
+    layer: layer, size: 8.2, dxMul: 0.9,
+    bbox: [Math.min(bx, tipX) - w, Math.min(by, tipY) - w,
+           Math.max(bx, tipX) + w, Math.max(by, tipY) + w],
+    word: function () { return "leaf"; },
+    test: function (x, y) {
+      var dx = x - bx, dy = y - by;
+      var u = dx * ca + dy * sa;
+      var lat = -dx * sa + dy * ca;
+      if (u < 0 || u > len) return null;
+      var t = u / len;
+      var hw = Math.sin(Math.PI * t) * w;
+      if (Math.abs(lat) > hw) return null;
+      var v = Math.abs(lat) / (hw + 1e-6);
+      var col = mixRgb(hexRgb("#14532d"), hexRgb("#22c55e"), t);
+      col = mixRgb(col, hexRgb("#bbf7d0"), clamp((t - 0.68) * 2.2, 0, 1) * 0.5);
+      if (v < 0.16) col = shade(col, 1.45);
+      if (v > 0.82) col = shade(col, 0.62);
+      return vivid(col, 1.2);
+    }
+  };
+}
+
+var PAPER_POLY = [[-0.9, -0.02], [0, 0.24], [0.9, -0.02], [0.16, 0.93], [-0.16, 0.93]];
+function paperShape() {
+  return {
+    layer: 0, size: 8.0, dxMul: 1.05,
+    bbox: [-0.92, -0.04, 0.92, 0.99],
+    word: function () { return "paper"; },
+    test: function (x, y) {
+      /* ribbon bow */
+      var bowL = Math.hypot((x + 0.15) / 0.17, (y - 0.56) / 0.09);
+      var bowR = Math.hypot((x - 0.15) / 0.17, (y - 0.56) / 0.09);
+      var knot = Math.hypot(x / 0.07, (y - 0.56) / 0.07);
+      if (knot < 1) return vivid(hexRgb("#be185d"), 1.2);
+      if (bowL < 1 || bowR < 1) {
+        return vivid(shade(mixRgb(hexRgb("#db2777"), hexRgb("#f472b6"),
+          0.5 + 0.5 * Math.sin(x * 22)), 1.05), 1.2);
+      }
+      if (!inPoly(x, y, PAPER_POLY)) return null;
+      var fold = 0.82 + 0.26 * Math.abs(Math.sin(x * 8 + y * 1.2));
+      var col = mixRgb(hexRgb("#f9a8d4"), hexRgb("#fce7f3"), clamp(1 - Math.abs(x) * 1.3, 0, 1));
+      col = mixRgb(col, hexRgb("#ec4899"), clamp((y - 0.35) * 1.1, 0, 1) * 0.55);
+      if (y < 0.05) col = mixRgb(col, hexRgb("#fdf2f8"), 0.5);        /* top rim light */
+      return vivid(shade(col, fold), 1.15);
+    }
+  };
+}
+
+
+/* dark foliage dome behind the heads so no black holes show between them */
+function foliageShape() {
+  return {
+    layer: 0.5, size: 8.0, dxMul: 0.9,
+    bbox: [-0.9, -0.98, 0.9, 0.14],
+    word: function () { return "leaf"; },
+    test: function (x, y) {
+      var d = Math.hypot(x / 0.88, (y + 0.42) / 0.56);
+      if (d > 1) return null;
+      var col = mixRgb(hexRgb("#14532d"), hexRgb("#15803d"), clamp(1 - d, 0, 1));
+      if (hash2(x * 11, y * 11) < 0.25) col = mixRgb(col, hexRgb("#166534"), 0.6);
+      return vivid(col, 1.15);
+    }
+  };
+}
+
+function bouquetShapes() {
+  var s = [paperShape(), foliageShape()];
+  var layer = 1;
+  /* leaves behind the heads, tips poking out of the dome */
+  var leaves = [
+    [-0.5, -0.32, 0.46, 0.11, -2.5], [0.5, -0.32, 0.46, 0.11, -0.64],
+    [-0.6, -0.02, 0.36, 0.1, 3.02], [0.6, -0.02, 0.36, 0.1, 0.12],
+    [-0.26, -0.58, 0.42, 0.1, -1.98], [0.26, -0.58, 0.42, 0.1, -1.16],
+    [-0.14, -0.12, 0.38, 0.1, 2.62], [0.14, -0.12, 0.38, 0.1, 0.52]
+  ];
+  leaves.forEach(function (l) { s.push(leafShape(l[0], l[1], l[2], l[3], l[4], layer++)); });
+  /* back row of roses */
+  s.push(roseShape(-0.56, -0.64, 0.23, layer++));
+  s.push(roseShape(0.56, -0.64, 0.23, layer++));
+  s.push(roseShape(0, -0.76, 0.22, layer++));
+  /* lilies mid-left / mid-right */
+  s.push(lilyShape(-0.44, -0.36, 0.37, 0.13, -0.3, layer++, false));
+  s.push(lilyShape(0.44, -0.36, 0.37, 0.13, 0.3, layer++, false));
+  /* side roses */
+  s.push(roseShape(-0.74, -0.28, 0.2, layer++));
+  s.push(roseShape(0.74, -0.28, 0.2, layer++));
+  /* front small roses filling the paper rim */
+  s.push(roseShape(-0.52, -0.08, 0.17, layer++));
+  s.push(roseShape(0.52, -0.08, 0.17, layer++));
+  /* centre rose, then the front lily over the cone */
+  s.push(roseShape(0, -0.52, 0.26, layer++));
+  s.push(lilyShape(0, -0.1, 0.36, 0.135, 0, layer++, false));
+  return s;
+}
+
+function wingShape(cx, cy, rx, ry, rot, layer, mini) {
+  var ca = Math.cos(rot), sa = Math.sin(rot);
+  return {
+    layer: layer, size: mini ? 6 : 7.2, dxMul: 1,
+    bbox: [cx - rx - ry, cy - rx - ry, cx + rx + ry, cy + rx + ry],
+    word: function (x, y) {
+      var h = hash2(x * 5.3, y * 5.9);
+      return h < 0.5 ? "morpho" : (h < 0.82 ? "fly" : "&");
+    },
+    test: function (x, y) {
+      var dx = x - cx, dy = y - cy;
+      var lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
+      var r = Math.hypot(lx / rx, ly / ry);
+      if (r > 1) return null;
+      var dist = Math.abs(x) / (mini ? 0.18 : 0.96);
+      var col = mixRgb(hexRgb("#1d4ed8"), hexRgb("#2563eb"), clamp(dist * 1.6, 0, 1));
+      col = mixRgb(col, hexRgb("#0ea5e9"), clamp((dist - 0.32) * 1.6, 0, 1));
+      col = mixRgb(col, hexRgb("#67e8f9"), clamp((dist - 0.68) * 2.6, 0, 1) * 0.85);
+      var vein = Math.abs(Math.sin(Math.atan2(y + 0.04, Math.abs(x) + 0.02) * 7));
+      if (vein < 0.13 && dist > 0.12) col = shade(col, 0.68);
+      var side = x < 0 ? -1 : 1;
+      var sheen = Math.exp(-Math.pow((x * side + y * 0.6 - 0.42) * 4.2, 2));
+      if (!mini) col = mixRgb(col, hexRgb("#bae6fd"), sheen * 0.35);
+      var dEye = Math.hypot(Math.abs(x) - 0.45, y - 0.36);
+      if (!mini && dEye < 0.1) {
+        if (dEye > 0.062) col = hexRgb("#e0f2fe");
+        else if (dEye > 0.03) col = hexRgb("#172554");
+        else col = hexRgb("#22d3ee");
+      }
+      if (r > 0.9) col = mixRgb(col, hexRgb("#05081c"), 0.85);
+      else if (r > 0.8 && hash2(x * 13, y * 13) < 0.3) col = hexRgb("#e0f2fe");
+      return vivid(col, 1.22);
+    }
+  };
+}
+
+function butterflyShapes(cx, cy, scale, mini) {
+  var s = [];
+  [-1, 1].forEach(function (side) {
+    s.push(wingShape(cx + side * 0.48 * scale, cy - 0.31 * scale,
+                     0.56 * scale, 0.39 * scale, side * -0.42, 1, mini));
+    s.push(wingShape(cx + side * 0.38 * scale, cy + 0.35 * scale,
+                     0.45 * scale, 0.39 * scale, side * 0.38, 2, mini));
+  });
+  s.push({ /* segmented body + head */
+    layer: 3, size: mini ? 5.5 : 7.6, dxMul: 0.4,
+    bbox: [cx - 0.09 * scale, cy - 0.62 * scale, cx + 0.09 * scale, cy + 0.62 * scale],
+    word: function () { return "&"; },
+    test: function (x, y) {
+      var head = Math.hypot(x - cx, y - (cy - 0.54 * scale)) < 0.075 * scale;
+      var body = Math.hypot((x - cx) / (0.05 * scale), (y - cy) / (0.56 * scale)) < 1;
+      if (!head && !body) return null;
+      var seg = 0.75 + 0.45 * Math.abs(Math.sin((y - cy) / scale * 14));
+      return shade(hexRgb("#24306e"), seg);
+    }
+  });
+  return s;
+}
+
+function closeupShapes() {
+  return [
+    lilyShape(0, 0.08, 1.06, 0.37, 0.52, 0, true, 12.4),
+    lilyShape(0, 0.05, 1.0, 0.35, 0, 1, false, 12.4)
+  ];
+}
+
+function showerPoint() {
+  var cols = ["#38bdf8", "#818cf8", "#f472b6", "#fbcfe8", "#a5f3fc", "#fda4af"];
+  return { x: rr(-0.98, 0.98), y: rr(-0.4, 1.02), word: "•",
+           color: vivid(shade(hexRgb(pick(cols)), rr(0.8, 1.3)), 1.2), size: rr(10, 17) };
+}
+
+/* tile shapes on a staggered grid; cull slots hidden under higher layers;
+   auto-tune spacing so the slot count lands on target */
+function tileShapes(shapes, target, baseDx, baseDy) {
+  var scaleF = 1, slots = [];
+  for (var iter = 0; iter < 4; iter++) {
+    slots = [];
+    for (var si = 0; si < shapes.length; si++) {
+      var sh = shapes[si];
+      var dx = baseDx * scaleF * sh.dxMul, dy = baseDy * scaleF;
+      var row = 0;
+      for (var y = sh.bbox[1] + dy / 2; y < sh.bbox[3]; y += dy, row++) {
+        var x0 = sh.bbox[0] + dx / 2 + (row % 2 ? dx / 2 : 0);
+        for (var x = x0; x < sh.bbox[2]; x += dx) {
+          var jx = x + (hash2(x, y) - 0.5) * dx * 0.16;
+          var jy = y + (hash2(y, x) - 0.5) * dy * 0.24;
+          var col = sh.test(jx, jy);
+          if (!col) continue;
+          slots.push({
+            x: jx, y: jy, word: sh.word(jx, jy), color: col,
+            size: sh.size * (0.94 + hash2(jx * 7, jy * 7) * 0.12),
+            layer: sh.layer
+          });
+        }
+      }
+    }
+    /* occlusion: a slot under a higher-layer shape would only muddy outlines */
+    slots = slots.filter(function (slot) {
+      for (var k = 0; k < shapes.length; k++) {
+        if (shapes[k].layer > slot.layer && shapes[k].test(slot.x, slot.y)) return false;
+      }
+      return true;
+    });
+    if (Math.abs(slots.length - target) < target * 0.08) break;
+    scaleF = clamp(scaleF * Math.sqrt(slots.length / target), 0.55, 1.7);
+  }
+  return slots;
+}
+
+function shuffle(arr) {
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(rand() * (i + 1)), tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+  }
+  return arr;
+}
+
+/* ---------- build particles ---------- */
+/* state indices */
+var BF = 0, SA = 1, BQ = 2, LI = 3, SB = 4;
+var COUNT = IS_MOBILE ? 640 : 800;
+var HOVER_N = 16;
+var particles = [];
+(function build() {
+  var i;
+  for (i = 0; i < COUNT; i++) {
+    particles.push({
+      s: [null, showerPoint(), null, null, showerPoint()],
+      hover: false, layer: 0, lilyVis: 1,
+      delay: rand(), phase: rand() * Math.PI * 2,
+      twinkle: rr(0.92, 1), priority: rand()
+    });
+  }
+  function assign(slots, idx) {
+    shuffle(slots);
+    for (var k = 0; k < COUNT; k++) {
+      var slot = slots[k % slots.length];
+      var dup = Math.floor(k / slots.length);
+      particles[k].s[idx] = {
+        x: slot.x + (dup ? (hash2(k, idx) - 0.5) * 0.02 : 0),
+        y: slot.y + (dup ? (hash2(idx, k) - 0.5) * 0.02 : 0),
+        word: slot.word, color: slot.color,
+        size: slot.size * (dup ? 0.9 : 1), layer: slot.layer
+      };
+    }
+  }
+  /* bouquet: tiled heads + cone; remember layer for draw order */
+  assign(tileShapes(bouquetShapes(), COUNT - HOVER_N, 0.098, 0.047), BQ);
+  for (i = 0; i < COUNT; i++) particles[i].layer = particles[i].s[BQ].layer;
+  /* little hovering butterfly, top right */
+  var hoverSlots = tileShapes(butterflyShapes(0.78, -0.82, 0.15, true), HOVER_N, 0.075, 0.042);
+  for (i = 0; i < HOVER_N && i < hoverSlots.length; i++) {
+    var p = particles[COUNT - 1 - i];
+    p.s[BQ] = hoverSlots[i];
+    p.hover = true;
+    p.layer = 99;
+  }
+  /* big butterfly */
+  var bfSlots = tileShapes(butterflyShapes(0, -0.04, 0.96, false), COUNT - 16, 0.122, 0.046);
+  [-1, 1].forEach(function (side) { /* antennae along a curve */
+    for (var k = 0; k < 8; k++) {
+      var t = k / 7;
+      bfSlots.push({
+        x: side * (0.03 + 0.24 * t) * 0.96,
+        y: -0.04 + (-0.52 - 0.3 * t + 0.1 * t * t) * 0.96,
+        word: "&", color: hexRgb("#93c5fd"), size: 6.4, layer: 3
+      });
+    }
+  });
+  assign(bfSlots, BF);
+  /* lily close-up: fewer, bigger words; the rest fade out on the zoom */
+  var liSlots = shuffle(tileShapes(closeupShapes(), Math.round(COUNT * 0.55), 0.165, 0.072));
+  for (i = 0; i < COUNT; i++) {
+    var vis = i < liSlots.length;
+    var slot = liSlots[i % liSlots.length];
+    particles[i].lilyVis = vis ? 1 : 0;
+    particles[i].s[LI] = {
+      x: slot.x, y: slot.y, word: slot.word, color: slot.color,
+      size: slot.size, layer: slot.layer
+    };
+  }
+  /* draw paper first, front lily last — crisp layering */
+  particles.sort(function (a, b) { return a.layer - b.layer; });
+})();
+
+/* ---------- sprite atlas: render each distinct word once ---------- */
+var SS = 1.5;                    /* sprite supersample */
+var CELL_W = 76, CELL_H = 26, ATLAS_COLS = 24, ATLAS_ROWS = 40;
+var atlasPages = [], atlasCount = 0;
+var spriteCache = Object.create(null);
+function spriteFor(st) {
+  var sizeQ = Math.round(st.size * 2) / 2;
+  var r = clamp(st.color[0], 0, 255) | 0, g = clamp(st.color[1], 0, 255) | 0, b = clamp(st.color[2], 0, 255) | 0;
+  var key = st.word + "|" + (r >> 4) + "," + (g >> 4) + "," + (b >> 4) + "|" + sizeQ;
+  var sp = spriteCache[key];
+  if (sp) return sp;
+  var pageIdx = Math.floor(atlasCount / (ATLAS_COLS * ATLAS_ROWS));
+  var cellIdx = atlasCount % (ATLAS_COLS * ATLAS_ROWS);
+  if (!atlasPages[pageIdx]) {
+    var pc = document.createElement("canvas");
+    pc.width = ATLAS_COLS * CELL_W;
+    pc.height = ATLAS_ROWS * CELL_H;
+    atlasPages[pageIdx] = pc;
+  }
+  var page = atlasPages[pageIdx];
+  var pctx = page.getContext("2d");
+  var cellX = (cellIdx % ATLAS_COLS) * CELL_W;
+  var cellY = Math.floor(cellIdx / ATLAS_COLS) * CELL_H;
+  pctx.font = "600 " + (sizeQ * SS) + "px ui-monospace, Menlo, Consolas, monospace";
+  pctx.textAlign = "center";
+  pctx.textBaseline = "middle";
+  var tw = pctx.measureText(st.word).width;
+  pctx.fillStyle = "rgb(" + Math.min(255, (r >> 4) * 16 + 8) + "," +
+                           Math.min(255, (g >> 4) * 16 + 8) + "," +
+                           Math.min(255, (b >> 4) * 16 + 8) + ")";
+  pctx.fillText(st.word, cellX + CELL_W / 2, cellY + CELL_H / 2 + 1);
+  atlasCount++;
+  sp = {
+    page: page,
+    sx: cellX + CELL_W / 2 - tw / 2 - 2, sy: cellY,
+    sw: tw + 4, sh: CELL_H,
+    baseW: (tw + 4) / SS, baseH: CELL_H / SS,
+    sizeQ: sizeQ
+  };
+  spriteCache[key] = sp;
+  return sp;
+}
+(function buildSprites() {
+  for (var i = 0; i < particles.length; i++) {
+    var s = particles[i].s;
+    for (var j = 0; j < 5; j++) s[j].sp = spriteFor(s[j]);
+  }
+})();
+
+/* ---------- pre-rendered backdrop: stars + colored halos ---------- */
+function makeHalo(rgba) {
+  var c = document.createElement("canvas");
+  c.width = c.height = 256;
+  var g = c.getContext("2d");
+  var grad = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+  grad.addColorStop(0, rgba);
+  grad.addColorStop(0.55, rgba.replace(/[\d.]+\)$/, "0.10)"));
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  return c;
+}
+var haloBlue = makeHalo("rgba(56,130,246,0.34)");
+var haloPink = makeHalo("rgba(236,72,153,0.30)");
+var starLayer = null;
+function buildStars(w, h) {
+  starLayer = document.createElement("canvas");
+  starLayer.width = Math.max(2, Math.round(w));
+  starLayer.height = Math.max(2, Math.round(h));
+  var g = starLayer.getContext("2d");
+  var cols = ["255,255,255", "165,243,252", "251,207,232", "191,219,254"];
+  for (var i = 0; i < 150; i++) {
+    var a = 0.08 + rand() * 0.5;
+    g.fillStyle = "rgba(" + cols[Math.floor(rand() * cols.length)] + "," + a.toFixed(2) + ")";
+    var rad = rand() < 0.12 ? 1.6 : 0.9;
+    g.beginPath();
+    g.arc(rand() * w, rand() * h, rad, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+/* ---------- timeline ---------- */
+var LOOP = 17;
+var SEGMENTS = [
+  [0.0, 2.4, BF, BF],
+  [2.4, 3.8, BF, SA],
+  [3.8, 5.4, SA, BQ],
+  [5.4, 8.0, BQ, BQ],
+  [8.0, 9.6, BQ, LI],
+  [9.6, 11.4, LI, LI],
+  [11.4, 12.8, LI, BQ],
+  [12.8, 13.9, BQ, BQ],
+  [13.9, 15.3, BQ, SB],
+  [15.3, 17.0, SB, BF]
+];
+function segmentAt(t) {
+  for (var i = 0; i < SEGMENTS.length; i++) {
+    if (t < SEGMENTS[i][1]) return SEGMENTS[i];
+  }
+  return SEGMENTS[SEGMENTS.length - 1];
+}
+
+/* ---------- adaptive quality ---------- */
+var TIERS = [1, 0.86, 0.72, 0.58, 0.45];   /* fraction of particles drawn */
+var tier = 0;                              /* tiled sprite count is light; adapt only if slow */
+var quality = TIERS[tier];
+var costEma = 4, goodWindows = 0, frameInWindow = 0;
+function adaptQuality(drawMs, frameMs) {
+  costEma = costEma * 0.92 + drawMs * 0.08;
+  if (++frameInWindow < 60) return;
+  frameInWindow = 0;
+  if ((costEma > 10.5 || frameMs > 21) && tier < TIERS.length - 1) {
+    tier++; quality = TIERS[tier]; goodWindows = 0;
+  } else if (costEma < 5 && frameMs < 18 && tier > 0) {
+    if (++goodWindows >= 3) { tier--; quality = TIERS[tier]; goodWindows = 0; }
+  } else {
+    goodWindows = 0;
+  }
+}
+
+/* ---------- canvas sizing (DPR capped: 1 on phones) ---------- */
+var W = 0, H = 0, DPR = 1, needsDraw = true;
+function resize() {
+  var rect = topEl.getBoundingClientRect();
+  DPR = IS_MOBILE ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+  W = Math.max(1, rect.width); H = Math.max(1, rect.height);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  buildStars(W, H);
+  needsDraw = true;
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* ---------- render (drawImage only; zero allocation) ---------- */
+function drawSprite(sp, px, py, sizeRatio, fontScale, alpha) {
+  var dw = sp.baseW * fontScale * sizeRatio;
+  var dh = sp.baseH * fontScale * sizeRatio;
+  ctx.globalAlpha = alpha > 1 ? 1 : alpha;
+  ctx.drawImage(sp.page, sp.sx, sp.sy, sp.sw, sp.sh, px - dw / 2, py - dh / 2, dw, dh);
+}
+
+function draw(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+  if (starLayer) ctx.drawImage(starLayer, 0, 0, W, H);
+
+  var seg = segmentAt(t);
+  var rawP = clamp((t - seg[0]) / (seg[1] - seg[0]), 0, 1);
+  var from = seg[2], to = seg[3];
+  var morphing = from !== to;
+  var segP = smoothstep(rawP);
+
+  /* halo tint follows the subject: blue butterfly ↔ pink bouquet/lily */
+  var pinkW = ((from === BQ || from === LI) ? 1 - segP : 0) + ((to === BQ || to === LI) ? segP : 0);
+  var haloSize = Math.max(W, H) * 1.25;
+  var hx = W / 2 - haloSize / 2, hy = H / 2 - haloSize / 2;
+  if (quality > 0.5) {
+    ctx.globalAlpha = 0.85 * (1 - pinkW);
+    ctx.drawImage(haloBlue, hx, hy, haloSize, haloSize);
+    ctx.globalAlpha = 0.85 * pinkW;
+    ctx.drawImage(haloPink, hx, hy, haloSize, haloSize);
+  }
+
+  var scale = Math.min(W, H) / 2 * 0.985;
+  var cx = W / 2, cy = H / 2;
+  var fontScale = clamp(Math.min(W, H) / 380, 0.88, 1.5);
+
+  /* ambient motion */
+  var flap = 1 - 0.16 * Math.abs(Math.sin(t * 5.2));                 /* butterfly wing flap */
+  var bobY = Math.sin(t * 1.6) * 0.018;
+  var sway = Math.sin(t * 0.9) * 0.012;                              /* bouquet sway */
+  var breathe = 1 + Math.sin(t * 0.8) * 0.015;                       /* close-up breathing */
+  var hoverFlap = 1 - 0.3 * Math.abs(Math.sin(t * 11));
+  var hoverBob = Math.sin(t * 3.1) * 0.035;
+
+  for (var i = 0; i < particles.length; i++) {
+    var p = particles[i];
+    if (p.priority > quality) continue;
+    var a = p.s[from], b = p.s[to];
+
+    /* per-particle stagger: centre-out for the zoom, top-down for dissolving */
+    var order = p.delay;
+    if (to === LI || from === LI) {
+      var d = Math.hypot(a.x, a.y + 0.2);
+      order = clamp(d * 0.75 + p.delay * 0.25, 0, 1);
+    } else if (to === SA || to === SB) {
+      order = clamp((a.y + 1) / 2 * 0.7 + p.delay * 0.3, 0, 1);
+    }
+    var lp = morphing ? smoothstep(rawP * 1.45 - order * 0.45) : 0;
+
+    var x = a.x + (b.x - a.x) * lp;
+    var y = a.y + (b.y - a.y) * lp;
+    var size = a.size + (b.size - a.size) * lp;
+    var alpha = p.twinkle * (0.94 + 0.06 * Math.sin(t * 2.4 + p.phase));
+    var shrink = 1;
+
+    if (morphing && lp > 0 && lp < 1) {
+      var arc = Math.sin(lp * Math.PI);
+      y -= arc * 0.06;
+      x += Math.sin(p.phase + lp * 5) * arc * 0.035;
+      shrink = 1 - arc * 0.18;
+    }
+
+    /* state-specific ambient motion, blended by how "in" that state we are */
+    var wButterfly = (from === BF ? 1 - lp : 0) + (to === BF ? lp : 0);
+    var wBouquet = (from === BQ ? 1 - lp : 0) + (to === BQ ? lp : 0);
+    var wLily = (from === LI ? 1 - lp : 0) + (to === LI ? lp : 0);
+    var wShower = 1 - wButterfly - wBouquet - wLily;
+
+    if (wButterfly > 0.01) {
+      x = x + (x * flap - x) * wButterfly;
+      y += bobY * wButterfly;
+    }
+    if (wBouquet > 0.01) {
+      x += sway * wBouquet * (0.4 - y);                              /* sway more at the top */
+      if (p.hover) {                                                 /* little butterfly hovers */
+        x = x + ((0.78 + (x - 0.78) * hoverFlap) - x) * wBouquet * 0.9;
+        y += hoverBob * wBouquet;
+      }
+    }
+    if (wLily > 0.01) {
+      x = x + (x * breathe - x) * wLily;
+      y = y + ((0.06 + (y - 0.06) * breathe + Math.sin(t * 0.5) * 0.012) - y) * wLily;
+      alpha *= 1 - wLily * (1 - p.lilyVis);                      /* extras fade; big words read */
+    }
+    if (wShower > 0.01) {
+      y += Math.sin(t * 3 + p.phase) * 0.012 * wShower;
+      x += Math.cos(t * 2.2 + p.phase) * 0.01 * wShower;
+      alpha *= 0.7 + 0.3 * Math.sin(t * 6 + p.phase * 3);
+    }
+
+    if (alpha < 0.02) continue;
+    var px = cx + x * scale, py = cy + y * scale;
+    if (!morphing || lp <= 0.001) {
+      drawSprite(a.sp, px, py, (size / a.sp.sizeQ) * shrink, fontScale, alpha);
+    } else if (lp >= 0.999) {
+      drawSprite(b.sp, px, py, (size / b.sp.sizeQ) * shrink, fontScale, alpha);
+    } else {
+      /* crossfade the two words — smooth colour + word morph, no pop */
+      var boost = alpha * 1.25;
+      drawSprite(a.sp, px, py, (size / a.sp.sizeQ) * shrink, fontScale, boost * (1 - lp));
+      drawSprite(b.sp, px, py, (size / b.sp.sizeQ) * shrink, fontScale, boost * lp);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- code editor content ---------- */
+var CODE = [
+"# digital_flowers.py — a butterfly that becomes a bouquet",
+"import math",
+"import random",
+"import numpy as np",
+"",
+"WORDS = {",
+'    "butterfly": ["morpho", "&", "fly"],',
+'    "lily":      ["lily", "bloom"],',
+'    "rose":      ["rose"],',
+'    "paper":     ["paper"],',
+'    "leaf":      ["leaf"],',
+"}",
+"",
+"def smoothstep(t):",
+"    t = np.clip(t, 0.0, 1.0)",
+"    return t * t * (3.0 - 2.0 * t)",
+"",
+"def lerp(a, b, t):",
+"    return a + (b - a) * t",
+"",
+"class Particle:",
+"    def __init__(self, word, color, size):",
+"        self.word = word",
+"        self.color = np.array(color, dtype=float)",
+"        self.size = size",
+"        self.delay = random.random()",
+"        self.phase = random.uniform(0, math.tau)",
+"",
+"def ellipse(cx, cy, rx, ry, rot):",
+"    theta = random.uniform(0, math.tau)",
+"    r = math.sqrt(random.random())",
+"    x, y = math.cos(theta) * r * rx, math.sin(theta) * r * ry",
+"    c, s = math.cos(rot), math.sin(rot)",
+"    return cx + x * c - y * s, cy + x * s + y * c, r",
+"",
+"def build_butterfly(n):",
+"    points = []",
+"    for _ in range(n):",
+"        side = random.choice([-1, 1])",
+"        u = random.random()",
+"        if u < 0.58:      # upper wings",
+"            x, y, r = ellipse(side * 0.47, -0.34, 0.54, 0.37, side * -0.42)",
+"        elif u < 0.93:    # lower wings",
+"            x, y, r = ellipse(side * 0.37, 0.30, 0.43, 0.37, side * 0.38)",
+"        else:             # body",
+"            x, y, r = random.gauss(0, 0.03), random.uniform(-0.5, 0.55), 0.1",
+"        dist = abs(x)                       # body -> wingtip",
+"        color = shade_mix(BLUE_DEEP, SKY, dist)",
+"        if r > 0.9:",
+"            color = shade_mix(color, INK, 0.85)   # dark rim",
+"        word = random.choice(WORDS['butterfly'])",
+"        points.append((x, y, word, color))",
+"    return points",
+"",
+"def build_lily(cx, cy, length, width):",
+"    points = []",
+"    for petal in range(6):",
+"        angle = -math.pi / 2 + petal * math.pi / 3",
+"        for t in np.linspace(0.05, 1.0, 90):",
+"            w = math.sin(math.pi * t) * width",
+"            lat = random.gauss(0, w)",
+"            x = cx + math.cos(angle) * t * length - math.sin(angle) * lat",
+"            y = cy + math.sin(angle) * t * length + math.cos(angle) * lat",
+"            color = shade_mix(WHITE, PINK, t ** 1.4)",
+"            word = random.choice(WORDS['lily'])",
+"            points.append((x, y, word, color))",
+"    return points",
+"",
+"def build_rose(cx, cy, radius):",
+"    points = []",
+"    for _ in range(160):",
+"        theta = random.uniform(0, math.tau)",
+"        r = math.sqrt(random.random())",
+"        x = cx + math.cos(theta) * r * radius",
+"        y = cy + math.sin(theta) * r * radius * 0.92",
+"        swirl = 0.5 + 0.5 * math.sin(theta * 3 + r * 13)",
+"        color = shade_mix(RED_DEEP, ROSE_PINK, swirl * r)",
+"        points.append((x, y, 'rose', color))",
+"    return points",
+"",
+"def build_paper_cone():",
+"    points = []",
+"    while len(points) < 280:",
+"        x, y = random.uniform(-0.72, 0.72), random.uniform(-0.12, 0.96)",
+"        if inside_polygon(x, y, CONE):",
+"            fold = 0.72 + 0.28 * abs(math.sin(x * 9 + y * 1.5))",
+"            color = shade(PAPER_PINK, fold)",
+"            points.append((x, y, 'paper', color))",
+"    return points",
+"",
+"def build_bouquet():",
+"    pts = build_paper_cone()",
+"    for cx, cy, r in ROSE_CENTERS:",
+"        pts += build_rose(cx, cy, r)",
+"    for cx, cy in LILY_CENTERS:",
+"        pts += build_lily(cx, cy, length=0.37, width=0.115)",
+"    for cx, cy, rot in LEAVES:",
+"        pts += build_leaf(cx, cy, rot)",
+"    pts += build_butterfly(50)      # the little one, top right",
+"    return pts",
+"",
+"def scatter(n):",
+"    # the particle shower between two shapes",
+"    return [(random.uniform(-0.96, 0.96),",
+"             random.uniform(-0.35, 1.0),",
+"             '•', random.choice(SPARKLES)) for _ in range(n)]",
+"",
+"TIMELINE = [",
+"    (0.0, 2.4, 'butterfly', 'butterfly'),   # morpho, wings flapping",
+"    (2.4, 3.8, 'butterfly', 'shower'),      # dissolves downward",
+"    (3.8, 5.4, 'shower',    'bouquet'),     # words assemble",
+"    (5.4, 8.0, 'bouquet',   'bouquet'),     # hold, gentle sway",
+"    (8.0, 9.6, 'bouquet',   'lily'),        # zoom into one lily",
+"    (9.6, 11.4, 'lily',     'lily'),        # words become legible",
+"    (11.4, 12.8, 'lily',    'bouquet'),     # pull back",
+"    (13.9, 15.3, 'bouquet', 'shower'),      # dissolve again",
+"    (15.3, 17.0, 'shower',  'butterfly'),   # seamless loop",
+"]",
+"",
+"def frame(t, particles, canvas):",
+"    start, end, src, dst = segment_at(t % 17.0)",
+"    p = smoothstep((t - start) / (end - start))",
+"    for particle in particles:",
+"        local = smoothstep(p * 1.45 - particle.delay * 0.45)",
+"        x = lerp(particle.pos[src].x, particle.pos[dst].x, local)",
+"        y = lerp(particle.pos[src].y, particle.pos[dst].y, local)",
+"        y -= math.sin(local * math.pi) * 0.06     # arc in flight",
+"        word = particle.word[src] if local < 0.5 else particle.word[dst]",
+"        color = lerp(particle.color[src], particle.color[dst], local)",
+"        canvas.draw_text(word, x, y, color, particle.size)",
+"",
+"if __name__ == '__main__':",
+"    shapes = {",
+"        'butterfly': build_butterfly(1080),",
+"        'bouquet':   build_bouquet(),",
+"        'lily':      build_lily(0, 0.06, length=0.98, width=0.32),",
+"        'shower':    scatter(1080),",
+"    }",
+"    particles = link(shapes)        # one particle, four homes",
+"    run(frame, particles, fps=60, loop=True)",
+];
+
+function highlight(src) {
+  var esc = src.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  var re = /(#[^\n]*)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\b(import|from|def|return|for|in|if|elif|else|while|class|with|as|lambda|and|or|not|range|len)\b|\b(self|True|False|None)\b|\b(np|math|random)\b|(\b\d+\.?\d*\b)|([A-Za-z_]\w*)(?=\()|([A-Z][A-Z_]{2,}\b)/g;
+  return esc.replace(re, function (m, com, str, kw, selfTok, mod, num, fn, konst) {
+    if (com) return '<span class="tok-com">' + m + "</span>";
+    if (str) return '<span class="tok-str">' + m + "</span>";
+    if (kw) return '<span class="tok-kw">' + m + "</span>";
+    if (selfTok) return '<span class="tok-self">' + m + "</span>";
+    if (mod) return '<span class="tok-mod">' + m + "</span>";
+    if (num) return '<span class="tok-num">' + m + "</span>";
+    if (fn) return '<span class="tok-fn">' + m + "</span>";
+    if (konst) return '<span class="tok-num">' + m + "</span>";
+    return m;
+  });
+}
+
+var codeScroll = document.getElementById("codeScroll");
+(function buildCode() {
+  var html = "";
+  for (var copy = 0; copy < 2; copy++) {
+    for (var i = 0; i < CODE.length; i++) {
+      html += '<div class="line"><span class="no">' + (i + 1) + '</span><span class="src">' +
+              (CODE[i] ? highlight(CODE[i]) : " ") + "</span></div>";
+    }
+  }
+  codeScroll.innerHTML = html;
+})();
+var LINE_H = 19;
+var codeHalf = CODE.length * LINE_H + 10;
+
+/* ---------- playback (delta-time, pauses cleanly, no idle redraws) ---------- */
+var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var playing = !reduced;
+var startStamp = performance.now();
+var pausedAt = reduced ? 6.6 : 0;      /* reduced motion: rest on the bouquet */
+var codeOffset = 0, lastCodeOffset = -1, lastLn = -1;
+var playedTotal = 0;
+var lastNow = performance.now();
+var lnCol = document.getElementById("lnCol");
+
+function nowT(now) {
+  if (!playing) return pausedAt;
+  return ((now - startStamp) / 1000) % LOOP;
+}
+function tick(now) {
+  requestAnimationFrame(tick);
+  var frameMs = now - lastNow;
+  var dt = Math.min(frameMs / 1000, 0.05);   /* cap: tab-switch never jumps the loop */
+  lastNow = now;
+  if (document.hidden) return;
+  if (!playing && !needsDraw) return;        /* paused: zero work per frame */
+  var t0 = performance.now();
+  draw(nowT(now));
+  needsDraw = false;
+  if (playing) {
+    adaptQuality(performance.now() - t0, frameMs);
+    playedTotal += dt;
+    codeOffset = (playedTotal * 30) % codeHalf;
+    if (Math.abs(codeOffset - lastCodeOffset) > 0.05) {
+      lastCodeOffset = codeOffset;
+      codeScroll.style.transform = "translate3d(0," + (-codeOffset) + "px,0)";
+    }
+    var ln = Math.floor(codeOffset / LINE_H) % CODE.length + 1;
+    if (ln !== lastLn) {                     /* touch DOM only when the line changes */
+      lastLn = ln;
+      lnCol.textContent = "Ln " + ln + ", Col 1";
+    }
+  }
+}
+requestAnimationFrame(tick);
+
+setTimeout(function () { hintEl.classList.add("gone"); }, 3600);
+
+topEl.addEventListener("click", function (e) {
+  if (e.target.closest && e.target.closest(".replay")) return;
+  var t = nowT(performance.now());
+  playing = !playing;
+  if (playing) {
+    startStamp = performance.now() - pausedAt * 1000;
+    lastNow = performance.now();
+    badgeEl.classList.remove("show");
+  } else {
+    pausedAt = t;
+    badgeEl.classList.add("show");
+    needsDraw = true;
+  }
+  hintEl.classList.add("gone");
+});
+document.getElementById("replay").addEventListener("click", function (e) {
+  e.stopPropagation();
+  playing = true;
+  startStamp = performance.now();
+  lastNow = performance.now();
+  playedTotal = 0;
+  codeOffset = 0;
+  lastCodeOffset = -1;
+  badgeEl.classList.remove("show");
+  hintEl.classList.add("gone");
+});
+</script>
+</body>
+</html>
